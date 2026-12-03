@@ -32,3 +32,6 @@ screenshots/
 
 # hassfest checkout (scripts/check.sh)
 .hassfest-core/
+
+
+docs/superpowers/
