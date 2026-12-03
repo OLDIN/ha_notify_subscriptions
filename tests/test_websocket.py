@@ -1,6 +1,7 @@
 """WebSocket API used by the dashboard card."""
 
 from homeassistant.core import Context, HomeAssistant
+from pytest_homeassistant_custom_component.common import MockUser
 
 from custom_components.notify_subscriptions.const import DOMAIN
 
@@ -84,3 +85,24 @@ async def test_not_loaded_is_an_error(hass: HomeAssistant, hass_ws_client) -> No
     msg = await client.receive_json()
     assert not msg["success"]
     assert msg["error"]["code"] == "not_loaded"
+
+
+async def test_private_topic_is_hidden_and_revoked_live(
+    hass: HomeAssistant, setup_integration, hass_ws_client, hass_admin_user
+) -> None:
+    # The caller is an admin: admins get no exception
+    other = MockUser(id="olha").add_to_hass(hass)
+    await set_topic(hass, "mine", allowed_users=[hass_admin_user.id])
+    await set_topic(hass, "theirs", allowed_users=[other.id])
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
+    assert (await client.receive_json())["success"]
+    first = (await client.receive_json())["event"]
+    assert [t["id"] for t in first["topics"]] == ["mine"]
+    assert list(first["subscriptions"]) == ["mine"]
+
+    await set_topic(hass, "mine", allowed_users=[other.id])
+    second = (await client.receive_json())["event"]
+    assert second["topics"] == []
+    assert second["subscriptions"] == {}

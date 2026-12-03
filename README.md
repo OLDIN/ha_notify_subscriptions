@@ -50,7 +50,7 @@ Add a channel that is not a Companion app (admin only):
 action: notify_subscriptions.set_channel
 data:
   id: telegram_andrii
-  user_id: 0123456789abcdef0123456789abcdef   # Settings → People → Users
+  user_id: 0123456789abcdef0123456789abcdef   # Settings → People → Users (Advanced mode before 2026.4)
   name: Telegram
   target: notify.telegram_andrii               # notify service or notify entity
 ```
@@ -65,6 +65,26 @@ data:
 | `notify_subscriptions.set_topic` / `remove_topic` | admin | Manage topics. Removing a topic removes its subscriptions. |
 | `notify_subscriptions.set_channel` / `remove_channel` | admin | Manage non-Companion channels. |
 | `notify_subscriptions.import_legacy` | admin | Imports an `input_text` list of `u:<user_id>` / `d:<device_tracker>` tokens as subscriptions to a topic. Users that are not listed are set to `off`. |
+
+### Private topics
+
+A topic can be limited to some users with `allowed_users` (user ids, shown in **Settings → People → Users**
+when you open a user; before Home Assistant 2026.4 the Users tab needs **Advanced mode** in your
+profile). For everyone else the topic does not exist: it is not on their card, they cannot
+subscribe to it, test it or send to it, and `send` skips them even if they subscribed earlier.
+Automations and admins can still send to it.
+
+```yaml
+action: notify_subscriptions.set_topic
+data:
+  id: parcels
+  name: Parcels
+  allowed_users: ["USER_ID"]
+```
+
+Leave `allowed_users` out to keep the current list; pass `[]` to open the topic to everyone again.
+`set_topic` replaces `name`, `icon`, `default_mode` and `data`, so pass their current values too.
+Admins get no exception on the card or for subscribing and testing.
 
 ## Dashboard card
 

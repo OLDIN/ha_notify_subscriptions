@@ -24,6 +24,12 @@ def effective_subscription(store: SubscriptionStore, user_id: str, topic: TopicD
     return {"mode": topic["default_mode"], "channels": []}
 
 
+def topic_allows(topic: TopicData, user_id: str) -> bool:
+    """Whether the topic exists for this user."""
+    allowed = topic.get("allowed_users")
+    return not allowed or user_id in allowed
+
+
 def channels_for_subscription(sub: SubscriptionData, user_channels: list[Channel]) -> list[Channel]:
     """The user's channels this subscription delivers to."""
     if sub["mode"] == MODE_ALL:
@@ -40,6 +46,8 @@ def resolve_recipients(
     result: list[Channel] = []
     for user_id, user_channels in channels_by_user(all_channels(hass, store)).items():
         if only_user is not None and user_id != only_user:
+            continue
+        if not topic_allows(topic, user_id):
             continue
         sub = effective_subscription(store, user_id, topic)
         if sub["mode"] == MODE_OFF:

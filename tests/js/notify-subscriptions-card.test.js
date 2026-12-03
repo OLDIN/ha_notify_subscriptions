@@ -31,9 +31,10 @@ const DATA = {
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
-function fakeHass({ data = DATA, error } = {}) {
+function fakeHass({ data = DATA, error, user } = {}) {
   const hass = {
     language: 'uk',
+    user,
     locale: { language: 'uk' },
     callService: vi.fn(async () => {}),
     unsubscribed: false,
@@ -134,7 +135,7 @@ describe('notify-subscriptions-card', () => {
   });
 
   it('shows an unknown topic as disabled instead of failing', async () => {
-    const { root } = await mount({ topics: ['nope'] });
+    const { root } = await mount({ topics: ['nope'] }, { user: { is_admin: true } });
     const topic = root.querySelector('.topic');
     expect(text(topic.querySelector('.name'))).toBe('Невідома тема: nope');
     expect([...topic.querySelectorAll('.mode')].every((b) => b.disabled)).toBe(true);
@@ -307,5 +308,15 @@ describe('notify-subscriptions-card snapshots', () => {
     data.channels = [];
     const png = await shoot([{ config: { title: 'Тривога', icon: 'mdi:alarm-light', topics: ['air_raid'] }, data }]);
     compare(png, 'no-devices');
+  });
+
+  it('skips unknown topics for non-admins and keeps the hint for admins', async () => {
+    const config = { topics: ['air_raid', 'parcels'] };
+    const user = await mount(config, { user: { is_admin: false } });
+    expect(user.root.querySelectorAll('.topic')).toHaveLength(1);
+    expect(text(user.root.querySelector('.wrap'))).not.toContain('parcels');
+    document.body.innerHTML = '';
+    const admin = await mount(config, { user: { is_admin: true } });
+    expect(text(admin.root.querySelector('.wrap'))).toContain('Невідома тема: parcels');
   });
 });

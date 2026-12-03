@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, TypedDict
+from typing import Any, NotRequired, TypedDict
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -19,6 +19,8 @@ class TopicData(TypedDict):
     icon: str | None
     default_mode: str
     data: dict[str, Any]
+    # Empty or missing: everyone
+    allowed_users: NotRequired[list[str]]
 
 
 class ManualChannelData(TypedDict):
