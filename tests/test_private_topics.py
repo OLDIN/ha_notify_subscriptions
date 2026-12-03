@@ -82,3 +82,36 @@ async def test_non_list_is_rejected(hass: HomeAssistant, people, bad) -> None:
 async def test_unknown_user_is_rejected(hass: HomeAssistant, people) -> None:
     with pytest.raises(ServiceValidationError, match="Unknown user: nobody"):
         await set_topic(hass, "parcels", allowed_users=["nobody"])
+
+
+async def _send_as(hass: HomeAssistant, user: str, topic: str) -> None:
+    await hass.services.async_call(
+        DOMAIN, "send", {"topic": topic, "message": "hi"}, blocking=True, context=Context(user_id=user)
+    )
+
+
+async def test_outsider_cannot_send_to_a_hidden_topic(hass: HomeAssistant, people) -> None:
+    await set_topic(hass, "parcels", default_mode="all", allowed_users=["vlad"])
+
+    with pytest.raises(ServiceValidationError, match="^Unknown topic: parcels$"):
+        await _send_as(hass, "olha", "parcels")
+
+    assert people["vlad"].calls == []
+
+
+async def test_allowed_user_and_admin_can_send(hass: HomeAssistant, people, hass_admin_user) -> None:
+    await set_topic(hass, "parcels", default_mode="all", allowed_users=["vlad"])
+
+    await _send_as(hass, "vlad", "parcels")
+    # an admin manages the list anyway; API tokens (n8n) usually belong to one
+    await _send_as(hass, hass_admin_user.id, "parcels")
+
+    assert len(people["vlad"].calls) == 2
+
+
+async def test_anyone_can_still_send_to_a_public_topic(hass: HomeAssistant, people) -> None:
+    await set_topic(hass, "washer", default_mode="all")
+
+    await _send_as(hass, "olha", "washer")
+
+    assert len(people["vlad"].calls) == 1

@@ -159,7 +159,13 @@ def async_register_services(hass: HomeAssistant) -> None:
 
     async def handle_send(call: ServiceCall) -> ServiceResponse:
         store = _get_store(hass)
-        topic = _get_topic(store, call.data[ATTR_TOPIC])
+        # Automations have no user and admins manage the lists; anyone else must not learn of a hidden topic
+        user_id = call.context.user_id
+        if user_id is not None:
+            user = await hass.auth.async_get_user(user_id)
+            if user is not None and user.is_admin:
+                user_id = None
+        topic = _get_topic(store, call.data[ATTR_TOPIC], user_id)
         recipients = resolve_recipients(hass, store, topic)
         data = {**topic["data"], **call.data.get(ATTR_DATA, {})}
         result = await async_deliver(hass, recipients, call.data.get(ATTR_TITLE), call.data[ATTR_MESSAGE], data)
