@@ -51,6 +51,7 @@ ATTR_DEFAULT_MODE: Final = "default_mode"
 ATTR_USER_ID: Final = "user_id"
 ATTR_TARGET: Final = "target"
 ATTR_ENTITY_ID: Final = "entity_id"
+ATTR_ALLOWED_USERS: Final = "allowed_users"
 
 # Legacy token prefixes (input_text based setup): u:<user_id>, d:<device_tracker object id>
 LEGACY_USER_PREFIX: Final = "u:"

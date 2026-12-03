@@ -17,6 +17,7 @@ from homeassistant.helpers.service import async_register_admin_service
 
 from .channels import all_channels, channels_by_user, mobile_app_channel_id
 from .const import (
+    ATTR_ALLOWED_USERS,
     ATTR_CHANNEL,
     ATTR_DATA,
     ATTR_DEFAULT_MODE,
@@ -49,7 +50,7 @@ from .const import (
     SERVICE_TEST,
     TEST_MESSAGES,
 )
-from .delivery import async_deliver, effective_subscription, resolve_recipients
+from .delivery import async_deliver, effective_subscription, resolve_recipients, topic_allows
 from .store import SubscriptionData, SubscriptionStore, TopicData
 
 _LOGGER = logging.getLogger(__name__)
@@ -79,6 +80,8 @@ SET_TOPIC_SCHEMA = vol.Schema(
         vol.Optional(ATTR_ICON): cv.icon,
         vol.Optional(ATTR_DEFAULT_MODE, default=MODE_OFF): vol.In([MODE_OFF, MODE_ALL]),
         vol.Optional(ATTR_DATA, default={}): dict,
+        # No default and no ensure_list: an omitted field keeps the list, a null must not mean everyone
+        vol.Optional(ATTR_ALLOWED_USERS): [cv.string],
     }
 )
 REMOVE_TOPIC_SCHEMA = vol.Schema({vol.Required(ATTR_ID): _SLUG})
@@ -107,9 +110,10 @@ def _get_store(hass: HomeAssistant) -> SubscriptionStore:
     raise ServiceValidationError("Notify Subscriptions is not set up")
 
 
-def _get_topic(store: SubscriptionStore, topic_id: str) -> TopicData:
+def _get_topic(store: SubscriptionStore, topic_id: str, user_id: str | None = None) -> TopicData:
+    """The topic; with ``user_id``, a topic hidden from that user is reported as unknown."""
     topic = store.get_topic(topic_id)
-    if topic is None:
+    if topic is None or (user_id is not None and not topic_allows(topic, user_id)):
         raise ServiceValidationError(f"Unknown topic: {topic_id}")
     return topic
 
@@ -166,7 +170,7 @@ def async_register_services(hass: HomeAssistant) -> None:
     async def handle_set_subscription(call: ServiceCall) -> None:
         store = _get_store(hass)
         user_id = _caller(call)
-        topic = _get_topic(store, call.data[ATTR_TOPIC])
+        topic = _get_topic(store, call.data[ATTR_TOPIC], user_id)
         mine = [c.id for c in channels_by_user(all_channels(hass, store)).get(user_id, [])]
         current = effective_subscription(store, user_id, topic)
         new = next_subscription(current, call.data[ATTR_MODE], mine, call.data.get(ATTR_CHANNEL))
@@ -175,7 +179,7 @@ def async_register_services(hass: HomeAssistant) -> None:
     async def handle_test(call: ServiceCall) -> ServiceResponse:
         store = _get_store(hass)
         user_id = _caller(call)
-        topic = _get_topic(store, call.data[ATTR_TOPIC])
+        topic = _get_topic(store, call.data[ATTR_TOPIC], user_id)
         title, message = TEST_MESSAGES.get(hass.config.language, TEST_MESSAGES["en"])
         recipients = resolve_recipients(hass, store, topic, only_user=user_id)
         result = await async_deliver(hass, recipients, title, message.format(topic=topic["name"]), topic["data"])
@@ -183,6 +187,14 @@ def async_register_services(hass: HomeAssistant) -> None:
 
     async def handle_set_topic(call: ServiceCall) -> None:
         store = _get_store(hass)
+        allowed = call.data.get(ATTR_ALLOWED_USERS)
+        if allowed is None:
+            current = store.get_topic(call.data[ATTR_ID])
+            allowed = current.get("allowed_users", []) if current else []
+        else:
+            for user_id in allowed:
+                if await hass.auth.async_get_user(user_id) is None:
+                    raise ServiceValidationError(f"Unknown user: {user_id}")
         await store.async_set_topic(
             {
                 "id": call.data[ATTR_ID],
@@ -190,6 +202,7 @@ def async_register_services(hass: HomeAssistant) -> None:
                 "icon": call.data.get(ATTR_ICON),
                 "default_mode": call.data[ATTR_DEFAULT_MODE],
                 "data": call.data[ATTR_DATA],
+                "allowed_users": list(allowed),
             }
         )
 
