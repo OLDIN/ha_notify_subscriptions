@@ -14,7 +14,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .channels import Channel, all_channels
 from .const import DOMAIN, KIND_MOBILE_APP, MOBILE_APP_DOMAIN, SIGNAL_UPDATED
-from .delivery import effective_subscription
+from .delivery import effective_subscription, topic_allows
 from .store import SubscriptionStore
 
 WS_CONFIG = f"{DOMAIN}/config"
@@ -46,12 +46,13 @@ def _store(hass: HomeAssistant) -> SubscriptionStore | None:
 def user_view(hass: HomeAssistant, store: SubscriptionStore, user_id: str) -> dict[str, Any]:
     """Everything the card shows for one user."""
     mine = [c for c in all_channels(hass, store) if c.user_id == user_id]
+    topics = [t for t in store.topics if topic_allows(t, user_id)]
     subscriptions = {}
-    for topic in store.topics:
+    for topic in topics:
         sub = effective_subscription(store, user_id, topic)
         subscriptions[topic["id"]] = {"mode": sub["mode"], "channels": list(sub["channels"])}
     return {
-        "topics": [{"id": t["id"], "name": t["name"], "icon": t["icon"]} for t in store.topics],
+        "topics": [{"id": t["id"], "name": t["name"], "icon": t["icon"]} for t in topics],
         "channels": [{"id": c.id, "name": c.name, "kind": c.kind, "icon": channel_icon(c)} for c in mine],
         "subscriptions": subscriptions,
     }
