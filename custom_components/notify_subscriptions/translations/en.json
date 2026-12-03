@@ -94,6 +94,10 @@
         "data": {
           "name": "Data",
           "description": "Extra data sent with every notification of the topic (e.g. push sound)."
+        },
+        "allowed_users": {
+          "name": "Allowed users",
+          "description": "List of user ids that can see the topic. Empty list: everyone. Omit to keep the current list."
         }
       }
     },

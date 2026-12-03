@@ -66,6 +66,24 @@ data:
 | `notify_subscriptions.set_channel` / `remove_channel` | admin | Manage non-Companion channels. |
 | `notify_subscriptions.import_legacy` | admin | Imports an `input_text` list of `u:<user_id>` / `d:<device_tracker>` tokens as subscriptions to a topic. Users that are not listed are set to `off`. |
 
+### Private topics
+
+A topic can be limited to some users with `allowed_users` (user ids, shown in **Settings → People → Users**
+when you open a user). For everyone else the topic does not exist: it is not on their card, they cannot
+subscribe to it or test it, and `send` skips them even if they subscribed earlier.
+
+```yaml
+action: notify_subscriptions.set_topic
+data:
+  id: parcels
+  name: Parcels
+  allowed_users: ["USER_ID"]
+```
+
+Leave `allowed_users` out to keep the current list; pass `[]` to open the topic to everyone again.
+`set_topic` replaces `name`, `icon`, `default_mode` and `data`, so pass their current values too.
+Admins get no exception.
+
 ## Dashboard card
 
 The integration ships `custom:notify-subscriptions-card` and adds it to the dashboard resources by

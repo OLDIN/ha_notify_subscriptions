@@ -189,7 +189,9 @@ class NotifySubscriptionsCard extends HTMLElement {
     if (!this._data) return [];
     const byId = new Map(this._data.topics.map((t) => [t.id, t]));
     if (!this._config.topics) return this._data.topics;
-    return this._config.topics.map((id) => byId.get(id) || { id, name: `${this._t.unknownTopic}: ${id}`, missing: true });
+    // A private topic hidden from this user looks missing too: only admins get the typo hint
+    const ids = this._hass?.user?.is_admin ? this._config.topics : this._config.topics.filter((id) => byId.has(id));
+    return ids.map((id) => byId.get(id) || { id, name: `${this._t.unknownTopic}: ${id}`, missing: true });
   }
 
   _onClick(ev) {

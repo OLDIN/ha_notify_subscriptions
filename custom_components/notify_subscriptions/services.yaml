@@ -72,6 +72,9 @@ set_topic:
     data:
       selector:
         object:
+    allowed_users:
+      selector:
+        object:
 
 remove_topic:
   fields:
