@@ -106,7 +106,7 @@ For each topic the user picks **Off / All mine / Picked**, taps devices to turn 
 send a test to themselves. New devices and topics show up without editing the dashboard.
 
 YAML-mode dashboards: add the resource by hand —
-`/notify_subscriptions_static/notify-subscriptions-card.js` (JavaScript module).
+`/local/notify_subscriptions/notify-subscriptions-card.js` (JavaScript module).
 
 ## Development
 

@@ -31,8 +31,9 @@ const DATA = {
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
-function fakeHass({ data = DATA, error, user } = {}) {
+function fakeHass({ data = DATA, error, user, state = 'RUNNING' } = {}) {
   const hass = {
+    config: { state },
     language: 'uk',
     user,
     locale: { language: 'uk' },
@@ -152,6 +153,19 @@ describe('notify-subscriptions-card', () => {
   it('shows a clear message when the integration is not set up', async () => {
     const { root } = await mount({}, { error: { code: 'not_loaded', message: 'x' } });
     await vi.waitFor(() => expect(text(root.querySelector('.note'))).toBe('Інтеграція Notify Subscriptions не налаштована.'));
+  });
+
+  it('waits while Home Assistant starts and fills in without a reload', async () => {
+    const { card, hass, root } = await mount({}, { error: { code: 'unknown_command' }, state: 'STARTING' });
+    await vi.waitFor(() => expect(hass.connection.subscribeMessage).toHaveBeenCalledTimes(1));
+    expect(text(root.querySelector('.note'))).toBe('Завантаження…');
+
+    const later = Date.now() + 3000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    card.hass = fakeHass({ state: 'RUNNING' });
+    vi.restoreAllMocks();
+    await vi.waitFor(() => expect(root.querySelector('.note')).toBeNull());
+    expect(root.textContent).toContain('Повітряна тривога');
   });
 
   it('escapes names', async () => {
