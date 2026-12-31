@@ -125,7 +125,7 @@ class NotifySubscriptionsCard extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
-    if (first || (!this._unsubscribe && !this._subscribing && !this._error && this.isConnected)) {
+    if (first || (!this._unsubscribe && !this._subscribing && this._mayRetry() && this.isConnected)) {
       this._subscribe();
     }
     if (first) this._render();
@@ -157,9 +157,24 @@ class NotifySubscriptionsCard extends HTMLElement {
     return STRINGS[lang.startsWith('uk') ? 'uk' : 'en'];
   }
 
+  /**
+   * The card file is served before the integration is loaded, so the first try may come too early.
+   * Then it tries again as Home Assistant reports changes, at most every 2 s.
+   */
+  _mayRetry() {
+    if (!this._error) return true;
+    return Boolean(this._notLoaded) && Date.now() - this._triedAt >= 2000;
+  }
+
+  _isStarting() {
+    const state = this._hass?.config?.state;
+    return Boolean(state) && state !== 'RUNNING';
+  }
+
   async _subscribe() {
     if (!this._hass?.connection || this._subscribing) return;
     this._subscribing = true;
+    this._triedAt = Date.now();
     try {
       this._unsubscribe = await this._hass.connection.subscribeMessage(
         (data) => {
@@ -170,7 +185,8 @@ class NotifySubscriptionsCard extends HTMLElement {
         { type: 'notify_subscriptions/subscribe' },
       );
     } catch (err) {
-      this._error = err?.code === 'not_loaded' ? this._t.notLoaded : err?.message || String(err);
+      this._notLoaded = err?.code === 'not_loaded' || err?.code === 'unknown_command';
+      this._error = this._notLoaded ? this._t.notLoaded : err?.message || String(err);
       this._render();
     } finally {
       this._subscribing = false;
@@ -288,7 +304,7 @@ class NotifySubscriptionsCard extends HTMLElement {
       ? `<div class="heading">${this._config.icon ? `<ha-icon icon="${escapeHtml(this._config.icon)}"></ha-icon>` : ''}<span>${escapeHtml(this._config.title)}</span></div>`
       : '';
     let body;
-    if (this._error && !this._data) {
+    if (this._error && !this._data && !(this._notLoaded && this._isStarting())) {
       body = `<div class="note">${escapeHtml(this._error)}</div>`;
     } else if (!this._data) {
       body = `<div class="note">${t.loading}</div>`;
